@@ -139,7 +139,7 @@ module LinkedData
       end
 
       def generate_vowl?(options)
-        return false if @submission.hasOntologyLanguage&.umls?
+        return false if @submission.hasOntologyLanguage&.umls? || @submission.hasOntologyLanguage&.skos?
 
         options.empty? || options[:generate_vowl].eql?(true)
       end
