@@ -487,12 +487,7 @@ module LinkedData
       def triples_file_path
         self.bring(:uploadFilePath) if self.bring?(:uploadFilePath)
         self.bring(:masterFileName) if self.bring?(:masterFileName)
-        triples_file_name = File.basename(self.uploadFilePath.to_s)
-        full_file_path = File.join(File.expand_path(self.data_folder.to_s), triples_file_name)
-        zip = zipped? full_file_path
-        triples_file_name = File.basename(self.masterFileName.to_s) if zip && self.masterFileName
-        file_name = File.join(File.expand_path(self.data_folder.to_s), triples_file_name)
-        File.expand_path(file_name)
+        master_file_path
       end
 
       def unzip_submission(logger)
