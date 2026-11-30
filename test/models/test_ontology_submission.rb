@@ -267,6 +267,18 @@ SELECT DISTINCT * WHERE {
               "http://purl.obolibrary.org/obo/GO_0008150"].sort
   end
 
+  def test_generate_vowl_gzipped
+    submission_parse("VOWLTEST", "VOWL TEST", "./test/data/ontology_files/custom_root_terms.owl", 1,
+                     process_rdf: true, extract_metadata: false, generate_missing_labels: false, generate_vowl: true)
+
+    sub = LinkedData::Models::OntologySubmission.where(ontology: [acronym: "VOWLTEST"]).first
+    sub.bring_remaining
+    assert sub.ready?(status: [:vowl]), "VOWL status missing"
+    refute File.exist?(sub.vowl_json_path)
+    graph = Zlib::GzipReader.open("#{sub.vowl_json_path}.gz", &:read)
+    assert JSON.parse(graph).key?("class")
+  end
+
   def test_submission_parse_subfolders_zip
     submission_parse("CTXTEST", "CTX Bla",
                      "./test/data/ontology_files/XCTontologyvtemp2_vvtemp2.zip",

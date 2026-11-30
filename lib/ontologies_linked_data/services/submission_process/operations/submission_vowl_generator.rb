@@ -25,10 +25,13 @@ module LinkedData
             File.expand_path(output_folder.to_s),
             logger: logger
           ).generate
+          json_size = File.size(json_path)
+          gz_path = LinkedData::Utils::FileHelpers.gzip_file(json_path)
+          FileUtils.rm_f(json_path)
 
           @submission.add_submission_status(status)
-          logger.info("VOWL visualisation stored in #{json_path} " \
-                      "(#{(File.size(json_path) / 1048576.0).round(1)} MB)")
+          logger.info("VOWL visualisation stored in #{gz_path} " \
+                      "(#{(json_size / 1048576.0).round(1)} MB, #{(File.size(gz_path) / 1048576.0).round(1)} MB gzipped)")
         rescue StandardError => e
           logger.error("VOWL generation failed: #{e.class}: #{e.message}\n#{e.backtrace.join("\n\t")}")
           logger.flush
