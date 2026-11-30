@@ -279,6 +279,17 @@ SELECT DISTINCT * WHERE {
     assert JSON.parse(graph).key?("class")
   end
 
+  def test_generate_vowl_skips_skos
+    submission_parse("SKOSVOWL", "SKOS VOWL", "./test/data/ontology_files/thesaurusINRAE_nouv_structure.skos", 1,
+                     process_rdf: true, extract_metadata: false, generate_missing_labels: false, generate_vowl: true)
+
+    sub = LinkedData::Models::OntologySubmission.where(ontology: [acronym: "SKOSVOWL"]).first
+    sub.bring_remaining
+    assert sub.hasOntologyLanguage.skos?
+    refute sub.ready?(status: [:vowl]), "VOWL generated for a SKOS submission"
+    refute File.exist?("#{sub.vowl_json_path}.gz")
+  end
+
   def test_submission_parse_subfolders_zip
     submission_parse("CTXTEST", "CTX Bla",
                      "./test/data/ontology_files/XCTontologyvtemp2_vvtemp2.zip",
