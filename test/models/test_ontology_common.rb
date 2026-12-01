@@ -111,6 +111,8 @@ module LinkedData
 
       if ontologyFile && ontologyFile.end_with?("obo")
         ontology_type = "OBO"
+      elsif ontologyFile && ontologyFile.end_with?("xlsx")
+        ontology_type = "TDV5"
       elsif ontologyFile && ontologyFile["skos"]
         ontology_type = "SKOS"
       elsif ontologyFile && ontologyFile["ttl"]
