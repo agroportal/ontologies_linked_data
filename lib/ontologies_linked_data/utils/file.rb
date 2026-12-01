@@ -21,10 +21,15 @@ module LinkedData
       # Tarballs are gzip too, but gunzipping them yields a .tar, not an ontology
       TARBALL_SUFFIXES = %w[.tar.gz .tgz].freeze
 
+      # Excel workbooks are zips too, but TDV5 parses them as a single file
+      XLSX_SUFFIX = '.xlsx'.freeze
+
       MACOS_METADATA_DIR = '__MACOSX/'.freeze
       MAX_FILENAME_LENGTH = 255
 
       def self.zip?(file_path)
+        return false if File.extname(file_path.to_s).casecmp?(XLSX_SUFFIX)
+
         File.open(file_path, 'rb') { |f| f.read(ZIP_MAGIC.bytesize) } == ZIP_MAGIC
       rescue Errno::ENOENT, Errno::EISDIR
         false

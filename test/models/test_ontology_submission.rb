@@ -290,6 +290,19 @@ SELECT DISTINCT * WHERE {
     refute File.exist?("#{sub.vowl_json_path}.gz")
   end
 
+  def test_submission_parse_tdv5_xlsx
+    submission_parse("TDV5TEST", "TDV5 Test", "./test/data/ontology_files/CO_333.xlsx", 1,
+                     process_rdf: true, extract_metadata: false, generate_missing_labels: false)
+
+    sub = LinkedData::Models::OntologySubmission.where(ontology: [acronym: "TDV5TEST"]).first
+    sub.bring_remaining
+    assert sub.hasOntologyLanguage.tdv5?
+    assert_nil sub.masterFileName
+    assert sub.ready?(status: [:rdf]), "TDV5 submission not parsed"
+    assert File.exist?(sub.tdv5_converted_owl_path)
+    assert LinkedData::Models::Class.in(sub).count.positive?
+  end
+
   def test_submission_parse_subfolders_zip
     submission_parse("CTXTEST", "CTX Bla",
                      "./test/data/ontology_files/XCTontologyvtemp2_vvtemp2.zip",
