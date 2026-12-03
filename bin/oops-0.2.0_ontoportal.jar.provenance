@@ -1,13 +1,13 @@
 OOPS! CLI runnable jar — build provenance
 ==========================================
 
-Artifact:  bin/oops-0.3.0-SNAPSHOT.jar  (symlinked as bin/oops.jar)
-SHA-256:   b4804b3f06b9cec75406ef058ad1a6307e6be2797bea4d52bafa0be10eb0cc73
+Artifact:  bin/oops-0.2.0_ontoportal.jar  (symlinked as bin/oops.jar)
+SHA-256:   ea16c70228014b94553f28e4ba5ca86a1ef706d9bf9cd42298178bbfbeab8304
 
 Source
 ------
-Fork:      https://github.com/WailKouicemm/OOPS
-Branch:    feat/cli-rdfxml-output
+Fork:      https://github.com/ontoportal/OOPS
+Release:   https://github.com/ontoportal/OOPS/releases/tag/0.2.0_ontoportal
 Commit:    3b07cf01b499e543a238ba370314691b56880920
 Based on:  oeg-upm/OOPS @ 11572ea6b31cba29dd3f8a443e24311652f059de
 

@@ -48,6 +48,13 @@ class TestFileHelpers < Minitest::Test
     refute HELPERS.zip?(missing)
   end
 
+  def test_xlsx_is_not_an_archive
+    xlsx = File.join(@src, 'CO_333.xlsx')
+    FileUtils.cp("#{FILES}/evoc_v2.9.zip", xlsx)
+
+    refute HELPERS.zip?(xlsx)
+  end
+
   def test_tar_is_unsupported
     assert_raises(StandardError) { HELPERS.filenames_in_archive("#{FILES}/pizza.owl.tar") }
     assert_raises(StandardError) { HELPERS.filenames_in_archive("#{FILES}/pizza.owl.tgz") }

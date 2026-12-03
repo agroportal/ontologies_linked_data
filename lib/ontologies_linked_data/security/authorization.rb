@@ -3,12 +3,24 @@ require 'set'
 module LinkedData
   module Security
     class Authorization
-      APIKEYS_FOR_AUTHORIZATION = {}
       USER_APIKEY_PARAM = 'userapikey'.freeze
       API_KEY_PARAM = 'apikey'.freeze
 
-      def initialize(app = nil)
+      KEYLESS_METHODS = %w[GET HEAD].freeze
+
+      # keyless_requests: requests that are served without an API key, each
+      # given as a path with an optional query string ("/search?q=melanoma").
+      # A request qualifies only if it is a GET or HEAD for exactly that path
+      # with exactly those query parameters and no body parameters. It runs
+      # with no user, like any other request that carries no API key.
+      def initialize(app = nil, keyless_requests: [])
         @app = app
+        @keyless_requests = Set.new(keyless_requests.map { |url| self.class.parse_keyless_request(url) })
+      end
+
+      def self.parse_keyless_request(url)
+        path, query = url.split('?', 2)
+        [path, Rack::Utils.parse_query(query.to_s)]
       end
 
       ROUTES_THAT_BYPASS_SECURITY = Set.new([
@@ -19,6 +31,12 @@ module LinkedData
                                             ])
 
       def call(env)
+        # Thread.current outlives the request: app servers reuse threads, so
+        # a user stored by an earlier request would otherwise still be seen by
+        # Base#write_permission_check and the User serialization filters.
+        # Start and end every request with no user.
+        Thread.current[:remote_user] = nil
+
         req = Rack::Request.new(env)
         params = req.params
 
@@ -52,13 +70,28 @@ module LinkedData
           save_apikey_in_cookie(env, headers, apikey, params)
           [status, headers, response]
         end
+      ensure
+        Thread.current[:remote_user] = nil
       end
 
       # Skip auth unless security is enabled or for routes we know should be allowed
       def bypass?(env)
-        return !LinkedData.settings.enable_security \
+        !LinkedData.settings.enable_security \
           || ROUTES_THAT_BYPASS_SECURITY.include?(env["REQUEST_PATH"]) \
-          || env["HTTP_REFERER"] && env["HTTP_REFERER"].start_with?(LinkedData.settings.rest_url_prefix)
+          || keyless_request?(env)
+      end
+
+      def keyless_request?(env)
+        return false if @keyless_requests.empty?
+        return false unless KEYLESS_METHODS.include?(env["REQUEST_METHOD"])
+
+        req = Rack::Request.new(env)
+        # Middleware that runs earlier may add to the parsed query parameters
+        # or turn a request body into parameters, so compare the query string
+        # as it was sent and refuse anything that carries body parameters.
+        return false unless req.POST.empty?
+
+        @keyless_requests.include?([req.path, Rack::Utils.parse_query(env["QUERY_STRING"].to_s)])
       end
 
       ##
@@ -99,19 +132,15 @@ module LinkedData
       def authorized?(apikey, env)
         return false if apikey.nil?
 
-        if APIKEYS_FOR_AUTHORIZATION.key?(apikey)
-          store_user(APIKEYS_FOR_AUTHORIZATION[apikey], env)
-        else
-          user = LinkedData::Models::User.where(apikey: apikey)
-                                         .include(LinkedData::Models::User.attributes(:all))
-                                         .first
-          return false if user.nil?
+        user = LinkedData::Models::User.where(apikey: apikey)
+                                       .include(LinkedData::Models::User.attributes(:all))
+                                       .first
+        return false if user.nil?
 
-          # This will kind-of break if multiple apikeys exist
-          # Though it is also kind-of ok since we just want to know if a user with corresponding key exists
+        # This will kind-of break if multiple apikeys exist
+        # Though it is also kind-of ok since we just want to know if a user with corresponding key exists
 
-          store_user(user, env)
-        end
+        store_user(user, env)
         true
       end
 

@@ -1,5 +1,5 @@
 GIT
-  remote: https://github.com/agroportal/goo.git
+  remote: https://github.com/ontoportal/goo.git
   revision: 8e25ea9dc014cd9530d25366b0ad1901108d1f13
   branch: master
   specs:
@@ -21,7 +21,7 @@ GIT
       uuid
 
 GIT
-  remote: https://github.com/agroportal/ontoportal_testkit.git
+  remote: https://github.com/ontoportal/ontoportal_testkit.git
   revision: 3f670c9b3072a3550ce706bc9283bf09a3cd9c45
   branch: main
   specs:
@@ -156,6 +156,8 @@ GEM
       builder
       minitest (>= 5.0, < 7)
       ruby-progressbar
+    mocha (2.8.2)
+      ruby2_keywords (>= 0.0.5)
     multi_json (1.15.0)
     multipart-post (2.4.1)
     net-ftp (0.3.8)
@@ -307,6 +309,7 @@ DEPENDENCIES
   libxml-ruby
   minitest
   minitest-reporters (>= 0.5.0)
+  mocha (~> 2.7)
   multi_json (~> 1.0)
   net-ftp
   net-imap (~> 0.4.18)

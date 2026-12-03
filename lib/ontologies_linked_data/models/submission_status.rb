@@ -16,6 +16,7 @@ module LinkedData
         "ERROR_TDV5",
         "FAIRNESS_FOOPS", "ERROR_FAIRNESS_FOOPS",
         "PITFALLS_OOPS", "ERROR_PITFALLS_OOPS",
+        "VOWL", "ERROR_VOWL",
         "DOCUMENTATION", "ERROR_DOCUMENTATION"
       ]
 
@@ -39,6 +40,8 @@ module LinkedData
         "ERROR_FAIRNESS_FOOPS"     => "Error assessing FAIRness (FOOPS!)",
         "PITFALLS_OOPS"            => "Modelling pitfalls scanned (OOPS!)",
         "ERROR_PITFALLS_OOPS"      => "Error scanning modelling pitfalls (OOPS!)",
+        "VOWL"                     => "Visualisation data generated (WebVOWL)",
+        "ERROR_VOWL"               => "Error generating visualisation data (WebVOWL)",
         "DOCUMENTATION"            => "Documentation generated (Widoco)",
         "ERROR_DOCUMENTATION"      => "Error generating documentation (Widoco)"
       }
@@ -124,6 +127,16 @@ module LinkedData
         ready_status_codes = self.get_ready_status
         status_codes = self.get_status_codes(status)
         return (ready_status_codes - status_codes).size == 0
+      end
+
+      # The codes a submission must all have to match a status option: nil for :any,
+      # get_ready_status for :ready, otherwise the given codes upcased.
+      def self.status_codes_for(status)
+        status = Array(status)
+        return nil if status.empty? || status.include?(:any)
+        return get_ready_status if status.include?(:ready)
+
+        status.map { |s| s.to_s.upcase }
       end
 
       def self.get_status_codes(status)

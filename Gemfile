@@ -33,7 +33,8 @@ gem 'rdf-raptor', github:'ruby-rdf/rdf-raptor', ref: '6392ceabf71c3233b0f7f0172f
 group :test do
   gem 'email_spec'
   gem 'minitest-reporters', '>= 0.5.0'
-  gem 'ontoportal_testkit', github: 'agroportal/ontoportal_testkit', branch: 'main'
+  gem 'mocha', '~> 2.7'
+  gem 'ontoportal_testkit', github: 'ontoportal/ontoportal_testkit', branch: 'main'
   gem 'pry'
   gem 'simplecov'
   gem 'simplecov-cobertura' # for codecov.io
@@ -44,7 +45,7 @@ group :development do
   gem 'rubocop', require: false
 end
 # NCBO gems (can be from a local dev path or from rubygems/git)
-gem 'goo', github: 'agroportal/goo', branch: 'master'
+gem 'goo', github: 'ontoportal/goo', branch: 'master'
 
 gem 'net-ftp'
 gem 'public_suffix', '~> 5.1.1'

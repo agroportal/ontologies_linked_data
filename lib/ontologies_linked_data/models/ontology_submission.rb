@@ -472,6 +472,14 @@ module LinkedData
         return File.join(self.oops_folder, 'report.json')
       end
 
+      def vowl_folder
+        return File.join(self.data_folder, 'vowl')
+      end
+
+      def vowl_json_path
+        return File.join(self.vowl_folder, 'ontology.json')
+      end
+
       def documentation_folder
         return File.join(self.data_folder, 'widoco')
       end
@@ -483,12 +491,7 @@ module LinkedData
       def triples_file_path
         self.bring(:uploadFilePath) if self.bring?(:uploadFilePath)
         self.bring(:masterFileName) if self.bring?(:masterFileName)
-        triples_file_name = File.basename(self.uploadFilePath.to_s)
-        full_file_path = File.join(File.expand_path(self.data_folder.to_s), triples_file_name)
-        zip = zipped? full_file_path
-        triples_file_name = File.basename(self.masterFileName.to_s) if zip && self.masterFileName
-        file_name = File.join(File.expand_path(self.data_folder.to_s), triples_file_name)
-        File.expand_path(file_name)
+        master_file_path
       end
 
       def unzip_submission(logger)
@@ -635,21 +638,11 @@ module LinkedData
       # submission in this context
       def ready?(options = {})
         self.bring(:submissionStatus) if self.bring?(:submissionStatus)
-        status = options[:status] || :ready
-        status = status.is_a?(Array) ? status : [status]
-        return true if status.include?(:any)
+        codes = LinkedData::Models::SubmissionStatus.status_codes_for(options[:status] || :ready)
+        return true if codes.nil?
         return false unless self.submissionStatus
 
-        if status.include? :ready
-          return LinkedData::Models::SubmissionStatus.status_ready?(self.submissionStatus)
-        else
-          status.each do |x|
-            return false if self.submissionStatus.select { |x1|
-              x1.get_code_from_id() == x.to_s.upcase
-            }.length == 0
-          end
-          return true
-        end
+        (codes - LinkedData::Models::SubmissionStatus.get_status_codes(self.submissionStatus)).empty?
       end
 
       def archived?

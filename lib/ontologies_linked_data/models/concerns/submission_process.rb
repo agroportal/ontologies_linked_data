@@ -58,6 +58,10 @@ module LinkedData
         LinkedData::Services::SubmissionOopsGenerator.new(self).process(logger)
       end
 
+      def generate_vowl(logger)
+        LinkedData::Services::SubmissionVowlGenerator.new(self).process(logger)
+      end
+
       def generate_documentation(logger)
         LinkedData::Services::SubmissionDocumentationGenerator.new(self).process(logger)
       end

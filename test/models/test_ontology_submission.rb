@@ -267,6 +267,42 @@ SELECT DISTINCT * WHERE {
               "http://purl.obolibrary.org/obo/GO_0008150"].sort
   end
 
+  def test_generate_vowl_gzipped
+    submission_parse("VOWLTEST", "VOWL TEST", "./test/data/ontology_files/custom_root_terms.owl", 1,
+                     process_rdf: true, extract_metadata: false, generate_missing_labels: false, generate_vowl: true)
+
+    sub = LinkedData::Models::OntologySubmission.where(ontology: [acronym: "VOWLTEST"]).first
+    sub.bring_remaining
+    assert sub.ready?(status: [:vowl]), "VOWL status missing"
+    refute File.exist?(sub.vowl_json_path)
+    graph = Zlib::GzipReader.open("#{sub.vowl_json_path}.gz", &:read)
+    assert JSON.parse(graph).key?("class")
+  end
+
+  def test_generate_vowl_skips_skos
+    submission_parse("SKOSVOWL", "SKOS VOWL", "./test/data/ontology_files/thesaurusINRAE_nouv_structure.skos", 1,
+                     process_rdf: true, extract_metadata: false, generate_missing_labels: false, generate_vowl: true)
+
+    sub = LinkedData::Models::OntologySubmission.where(ontology: [acronym: "SKOSVOWL"]).first
+    sub.bring_remaining
+    assert sub.hasOntologyLanguage.skos?
+    refute sub.ready?(status: [:vowl]), "VOWL generated for a SKOS submission"
+    refute File.exist?("#{sub.vowl_json_path}.gz")
+  end
+
+  def test_submission_parse_tdv5_xlsx
+    submission_parse("TDV5TEST", "TDV5 Test", "./test/data/ontology_files/CO_333.xlsx", 1,
+                     process_rdf: true, extract_metadata: false, generate_missing_labels: false)
+
+    sub = LinkedData::Models::OntologySubmission.where(ontology: [acronym: "TDV5TEST"]).first
+    sub.bring_remaining
+    assert sub.hasOntologyLanguage.tdv5?
+    assert_nil sub.masterFileName
+    assert sub.ready?(status: [:rdf]), "TDV5 submission not parsed"
+    assert File.exist?(sub.tdv5_converted_owl_path)
+    assert LinkedData::Models::Class.in(sub).count.positive?
+  end
+
   def test_submission_parse_subfolders_zip
     submission_parse("CTXTEST", "CTX Bla",
                      "./test/data/ontology_files/XCTontologyvtemp2_vvtemp2.zip",
@@ -713,6 +749,111 @@ SELECT DISTINCT * WHERE {
     assert !metrics.empty?, "Metrics is empty: #{metrics}"
     metrics.each { |m| assert_equal 4, m.length }
     assert_equal "Individual Count", metrics[0][1]
+    assert_equal 133, metrics[1][0].to_i
+  end
+
+  UMLS_TTL = "./test/data/ontology_files/umls_semantictypes.ttl"
+
+  def test_umls_gzip_submission
+    Dir.mktmpdir do |dir|
+      gz_path = File.join(dir, "umls_semantictypes.ttl.gz")
+      Zlib::GzipWriter.open(gz_path) do |gz|
+        gz.orig_name = "umls_semantictypes.ttl"
+        gz.write(File.binread(UMLS_TTL))
+      end
+      assert_compressed_umls_submission("UMLS-GZ-TST", gz_path)
+    end
+  end
+
+  def test_umls_zip_submission
+    Dir.mktmpdir do |dir|
+      zip_path = File.join(dir, "umls_semantictypes.ttl.zip")
+      Zip::File.open(zip_path, create: true) do |zip|
+        zip.add("umls_semantictypes.ttl", File.expand_path(UMLS_TTL))
+      end
+      assert_compressed_umls_submission("UMLS-ZIP-TST", zip_path)
+    end
+  end
+
+  def test_umls_zip_submission_nested_entry
+    Dir.mktmpdir do |dir|
+      zip_path = File.join(dir, "umls_nested.ttl.zip")
+      Zip::File.open(zip_path, create: true) do |zip|
+        zip.add("release/umls_semantictypes.ttl", File.expand_path(UMLS_TTL))
+      end
+      assert_compressed_umls_submission("UMLS-NESTED-TST", zip_path, master: "release/umls_semantictypes.ttl")
+    end
+  end
+
+  def test_umls_zip_submission_multiple_entries
+    Dir.mktmpdir do |dir|
+      readme = File.join(dir, "README.txt")
+      File.write(readme, "release notes")
+      zip_path = File.join(dir, "umls_multi.ttl.zip")
+      Zip::File.open(zip_path, create: true) do |zip|
+        zip.add("umls_semantictypes.ttl", File.expand_path(UMLS_TTL))
+        zip.add("README.txt", readme)
+      end
+      assert_compressed_umls_submission("UMLS-MULTI-TST", zip_path,
+                                        master: "umls_semantictypes.ttl", choose_master: true)
+    end
+  end
+
+  def test_unzip_submission_names_master_file
+    Dir.mktmpdir do |dir|
+      zip_path = File.join(dir, "umls_nested.ttl.zip")
+      Zip::File.open(zip_path, create: true) do |zip|
+        zip.add("release/umls_semantictypes.ttl", File.expand_path(UMLS_TTL))
+      end
+      acronym = "UMLS-UNZIP-TST"
+      submission_parse(acronym, "Test unzip_submission", zip_path, 1,
+                       process_rdf: false, index_search: false, run_metrics: false)
+      sub = LinkedData::Models::Ontology.find(acronym).first.latest_submission(status: :any)
+      sub.bring_remaining
+
+      # FileHelpers.unzip returns absolute paths; the master file keeps its folder in the archive
+      sub.masterFileName = nil
+      sub.unzip_submission(nil)
+      assert_equal "release/umls_semantictypes.ttl", sub.masterFileName
+      assert File.file?(sub.master_file_path)
+    end
+  end
+
+  def test_umls_uncompressed_triples_file_path
+    acronym = "UMLS-PLAIN-TST"
+    submission_parse(acronym, "Test UMLS uncompressed", UMLS_TTL, 1,
+                     process_rdf: true, index_search: false,
+                     run_metrics: false, reasoning: false)
+    sub = LinkedData::Models::Ontology.find(acronym).first.latest_submission(status: [:rdf])
+    sub.bring_remaining
+    refute sub.zipped?
+    assert_equal File.expand_path(sub.uploadFilePath), sub.triples_file_path
+    refute Dir.exist?(sub.zip_folder), "uncompressed submission must not be extracted"
+    assert_equal 133, LinkedData::Models::Class.in(sub).read_only.to_a.length
+  end
+
+  def assert_compressed_umls_submission(acronym, archive_path, master: "umls_semantictypes.ttl", choose_master: false)
+    parse_options = { process_rdf: true, index_search: false, run_metrics: false, reasoning: false }
+    parse_options[:masterFileName] = master if choose_master
+    submission_parse(acronym, "Test compressed UMLS", archive_path, 1, parse_options)
+    sub = LinkedData::Models::Ontology.find(acronym).first.latest_submission(status: [:rdf])
+    refute_nil sub, "compressed UMLS submission did not reach RDF status"
+    sub.bring_remaining
+    assert sub.zipped?
+    assert_equal master, sub.masterFileName
+    assert_equal File.expand_path(File.join(sub.zip_folder, master)), sub.triples_file_path
+    assert File.file?(sub.uploadFilePath), "compressed upload must be kept"
+    # Extracted files stay until archiving, as for every other format
+    LinkedData::Utils::FileHelpers.filenames_in_archive(sub.uploadFilePath).each do |entry|
+      assert File.file?(File.join(sub.zip_folder, entry)), "extracted #{entry} should be kept after loading"
+    end
+
+    classes = LinkedData::Models::Class.in(sub).include(:prefLabel).read_only.to_a
+    assert_equal 133, classes.length
+    classes.each { |cls| assert_instance_of String, cls.prefLabel }
+
+    metrics = sub.metrics_from_file(Logger.new(sub.parsing_log_path))
+    refute_empty metrics
     assert_equal 133, metrics[1][0].to_i
   end
 
@@ -1273,5 +1414,37 @@ eos
     assert Dir.exist? data_folder
     sub.delete
     assert !Dir.exist?(data_folder)
+  end
+
+  def test_skos_submission_without_skos_concept_reprocesses_with_existing_metrics
+    # Regression for ncbo/ontologies_linked_data#271: DCTERMS is registered as SKOS but is
+    # an RDFS vocabulary with no skos:Concept. Missing labels runs before metrics, so on
+    # reprocessing it read the previous run's metrics (OWLAPI classes + individuals), which
+    # count rdfs:Class and other resources. The page query only selects skos:Concept, so
+    # page 1 came back empty although the count promised a page, and the submission failed.
+    acronym = "SKOS-DCT-LIKE"
+    submission_parse(acronym,
+                     "SKOS shaped like DCTERMS",
+                     "./test/data/ontology_files/dcterms_like.skos.rdf", 1,
+                     process_rdf: true, extract_metadata: false,
+                     index_search: false, run_metrics: true, diff: false)
+
+    sub = LinkedData::Models::Ontology.find(acronym).first.latest_submission(status: :any)
+    sub.bring_remaining
+    sub.ontology.bring_remaining
+    logger = Logger.new(TestLogFile.new)
+    assert_operator sub.class_count(logger), :>, 0,
+                    "metrics from the first run should report a non-zero count for this fixture"
+    assert_equal 0, LinkedData::Models::Class.in(sub).count
+
+    sub.generate_missing_labels(logger)
+
+    sub = LinkedData::Models::Ontology.find(acronym).first.latest_submission(status: :any)
+    sub.bring(:submissionStatus)
+    codes = sub.submissionStatus.map { |status| status.get_code_from_id }
+
+    assert_includes codes, "RDF_LABELS"
+    refute_includes codes, "ERROR_RDF_LABELS"
+    assert_nil RequestStore.store[:requested_lang]
   end
 end

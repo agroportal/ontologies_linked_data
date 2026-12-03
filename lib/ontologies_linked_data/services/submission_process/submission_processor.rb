@@ -68,6 +68,7 @@ module LinkedData
 
             @submission.generate_oops(logger) if parsed && generate_oops?(options)
 
+            @submission.generate_vowl(logger) if parsed && generate_vowl?(options)
             @submission.generate_documentation(logger) if generate_documentation?(options)
           end
           @submission.save
@@ -136,6 +137,12 @@ module LinkedData
         return false if @submission.hasOntologyLanguage&.umls?
 
         options.empty? || options[:generate_oops].eql?(true)
+      end
+
+      def generate_vowl?(options)
+        return false if @submission.hasOntologyLanguage&.umls? || @submission.hasOntologyLanguage&.skos?
+
+        options.empty? || options[:generate_vowl].eql?(true)
       end
 
       def generate_documentation?(options)
