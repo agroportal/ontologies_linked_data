@@ -16,7 +16,8 @@ module LinkedData
         "ERROR_TDV5",
         "FAIRNESS_FOOPS", "ERROR_FAIRNESS_FOOPS",
         "PITFALLS_OOPS", "ERROR_PITFALLS_OOPS",
-        "VOWL", "ERROR_VOWL"
+        "VOWL", "ERROR_VOWL",
+        "DOCUMENTATION", "ERROR_DOCUMENTATION"
       ]
 
       USER_READABLE = {
@@ -40,7 +41,9 @@ module LinkedData
         "PITFALLS_OOPS"            => "Modelling pitfalls scanned (OOPS!)",
         "ERROR_PITFALLS_OOPS"      => "Error scanning modelling pitfalls (OOPS!)",
         "VOWL"                     => "Visualisation data generated (WebVOWL)",
-        "ERROR_VOWL"               => "Error generating visualisation data (WebVOWL)"
+        "ERROR_VOWL"               => "Error generating visualisation data (WebVOWL)",
+        "DOCUMENTATION"            => "Documentation generated (Widoco)",
+        "ERROR_DOCUMENTATION"      => "Error generating documentation (Widoco)"
       }
 
       USER_IGNORE = [
