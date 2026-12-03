@@ -69,7 +69,8 @@ module LinkedData
             @submission.generate_oops(logger) if parsed && generate_oops?(options)
 
             @submission.generate_vowl(logger) if parsed && generate_vowl?(options)
-            @submission.generate_documentation(logger) if generate_documentation?(options)
+
+            @submission.generate_documentation(logger) if parsed && generate_documentation?(options)
           end
           @submission.save
           logger.info("Submission processing of #{@submission.id} completed successfully")
@@ -146,8 +147,6 @@ module LinkedData
       end
 
       def generate_documentation?(options)
-        return false if @submission.hasOntologyLanguage&.umls?
-
         options[:generate_documentation].eql?(true)
       end
 
