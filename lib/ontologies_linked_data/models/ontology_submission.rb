@@ -11,6 +11,7 @@ module LinkedData
   module Models
 
     class OntologySubmission < LinkedData::Models::Base
+      class DeletedError < StandardError; end
 
       include LinkedData::Concerns::SubmissionProcessable
       include LinkedData::Concerns::OntologySubmission::Validators
@@ -643,6 +644,19 @@ module LinkedData
 
       def archived?
         return ready?(status: [:archived])
+      end
+
+      # A copy held while another process deletes the submission (ncbo_cron
+      # processing it as the API deletes its ontology) is still persistent in
+      # memory. Goo would write its modified attributes back without rdf:type,
+      # and the next submission with the same id would inherit them, e.g.
+      # statuses of a run it never had. Raising also stops that run.
+      def save(*args)
+        if persistent? && modified? && !exist?
+          raise DeletedError, "Submission #{id} was deleted, it cannot be saved"
+        end
+
+        super(*args)
       end
 
       # Override delete to add removal from the search index
