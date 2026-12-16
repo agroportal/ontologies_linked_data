@@ -61,6 +61,14 @@ class TestSubmissionArchiver < LinkedData::TestCase
     assert LinkedData::Models::OntologySubmission.find(@old_sub.id).include(:submissionStatus).first.archived?
   end
 
+  def test_deleting_a_submission_does_not_write_it_back
+    # delete archives after Goo removed the triples: saving the zipped
+    # upload's path there would store the whole submission again
+    @old_sub.delete
+
+    assert_nil LinkedData::Models::OntologySubmission.find(@old_sub.id).first, 'the deleted submission is back'
+  end
+
   private
 
   def archive(sub)

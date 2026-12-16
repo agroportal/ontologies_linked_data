@@ -39,6 +39,11 @@ module LinkedData
       # The original is deleted only once the submission is saved pointing at the zip, so a
       # submission that fails to save keeps the file its uploadFilePath names.
       def zip_submission_uploaded_file
+        # OntologySubmission#delete archives after its triples are gone and
+        # removes the folder next: zipping is wasted, and the save would store
+        # the deleted submission again
+        return unless @submission.persistent?
+
         @submission.bring(:uploadFilePath) if @submission.bring?(:uploadFilePath)
         old_path = @submission.uploadFilePath&.to_s
         return if old_path.nil? || old_path.empty?

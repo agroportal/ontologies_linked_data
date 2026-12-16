@@ -1416,6 +1416,38 @@ eos
     assert !Dir.exist?(data_folder)
   end
 
+  def test_submission_deleted_while_held_is_not_saved
+    # ncbo_cron holds a submission for the whole processing run. If its
+    # ontology is deleted meanwhile, the next save of that stale copy must
+    # not write its statuses back: the ontology re-created under the same
+    # acronym would inherit them.
+    acronym = "DELETEDHELD"
+    submission_parse(acronym, "Deleted while held",
+                     "./test/data/ontology_files/BRO_v3.2.owl", 1,
+                     process_rdf: false)
+    held = LinkedData::Models::OntologySubmission.where(ontology: [acronym: acronym], submissionId: 1).first
+    held.bring_remaining
+
+    LinkedData::Models::Ontology.find(acronym).first.delete
+
+    held.add_submission_status(LinkedData::Models::SubmissionStatus.find("RDF").first)
+    raised = false
+    begin
+      held.save
+    rescue LinkedData::Models::OntologySubmission::DeletedError
+      raised = true
+    end
+
+    assert_empty stored_triples(held), "the deleted submission was written back"
+    assert raised, "saving a deleted submission did not raise"
+  end
+
+  # Every (predicate, object) stored under the submission's URI
+  def stored_triples(submission)
+    query = "SELECT ?p ?o WHERE { GRAPH <#{submission.graph}> { <#{submission.id}> ?p ?o } }"
+    Goo.sparql_query_client.query(query).map { |solution| [solution[:p], solution[:o]] }
+  end
+
   def test_skos_submission_without_skos_concept_reprocesses_with_existing_metrics
     # Regression for ncbo/ontologies_linked_data#271: DCTERMS is registered as SKOS but is
     # an RDFS vocabulary with no skos:Concept. Missing labels runs before metrics, so on
