@@ -9,12 +9,13 @@ module LinkedData
       private
 
       def handle_missing_labels(file_path, logger)
+        status = LinkedData::Models::SubmissionStatus.find('RDF_LABELS').first
         callbacks = {
           include_languages: true,
           missing_labels: {
             op_name: 'Missing Labels Generation',
             required: true,
-            status: LinkedData::Models::SubmissionStatus.find('RDF_LABELS').first,
+            status: status,
             artifacts: {
               file_path: file_path
             },
@@ -28,6 +29,12 @@ module LinkedData
 
         raw_paging = LinkedData::Models::Class.in(@submission).include(:prefLabel, :synonym, :label)
         loop_classes(logger, raw_paging, @submission, callbacks)
+      rescue StandardError => e
+        logger.error("#{e.class}: #{e.message}\n#{e.backtrace.join("\n\t")}")
+        logger.flush
+        @submission.add_submission_status(status.get_error_status)
+        @submission.save
+        raise e
       end
 
       def process_callbacks(logger, callbacks, action_name)
@@ -38,7 +45,7 @@ module LinkedData
               yield(callable, callback)
             end
             false
-          rescue Exception => e
+          rescue StandardError => e
             logger.error("#{e.class}: #{e.message}\n#{e.backtrace.join("\n\t")}")
             logger.flush
 
@@ -97,9 +104,15 @@ module LinkedData
 
           begin
             t0 = Time.now
-            page_classes = paging.page(page, size).all
-            total_pages = page_classes.total_pages
-            page_len = page_classes.length
+            begin
+              page_classes = paging.page(page, size).all
+              total_pages = page_classes.total_pages
+              page_len = page_classes.length
+            rescue StandardError => e
+              logger.error("Error retrieving page #{page} for #{acr}: #{e.class}: #{e.message}")
+              logger.flush
+              raise e
+            end
 
             # nothing retrieved even though we're expecting more records
             if total_pages.positive? && page_classes.empty? && (prev_page_len == -1 || prev_page_len == size)
@@ -110,10 +123,18 @@ module LinkedData
                 j += 1
                 logger.error("Empty page encountered. Retrying #{j} times...")
                 sleep(2)
-                page_classes = paging.page(page, size).all
-                unless page_classes.empty?
-                  logger.info("Success retrieving a page of #{page_classes.length} classes after retrying #{j} times...")
+                begin
+                  page_classes = paging.page(page, size).all
+                  total_pages = page_classes.total_pages
+                  page_len = page_classes.length
+                  unless page_classes.empty?
+                    logger.info("Success retrieving a page of #{page_classes.length} classes after retrying #{j} times...")
+                  end
+                rescue StandardError => e
+                  page_classes = []
+                  logger.error("Retry #{j} failed retrieving page #{page} for #{acr}: #{e.class}: #{e.message}")
                 end
+                logger.flush
               end
 
               if page_classes.empty?
@@ -171,6 +192,7 @@ module LinkedData
             @submission.save
           end
         end
+      ensure
         RequestStore.store[:requested_lang] = nil if incl_lang
       end
 
