@@ -39,6 +39,17 @@ Unit test status:
  - master branch:   [![Build Status](https://bmir-jenkins.stanford.edu/buildStatus/icon?job=NCBO_OntLD_MasterTest)](https://bmir-jenkins.stanford.edu/job/NCBO_OntLD_MasterTest/)
  - staging branch:  [![Build Status](https://bmir-jenkins.stanford.edu/buildStatus/icon?job=NCBO_OntLD_StagingTest)](https://bmir-jenkins.stanford.edu/job/NCBO_OntLD_StagingTest/)
 
+## Running tests
+
+Tests run against Docker backends managed by [ontoportal_testkit](https://github.com/ontoportal/ontoportal_testkit). Backends: `fs` (4store), `ag` (AllegroGraph), `vo` (Virtuoso), `gd` (GraphDB).
+
+```bash
+bundle exec rake test:docker:fs              # host Ruby, backends in Docker
+bundle exec rake test:docker:fs:container    # all in a Linux container, as CI does
+bundle exec rake "test:docker:up[fs]"        # backends only, for local development
+bundle exec rake "test:docker:down[fs]"
+```
+
 Models and serializers for ontologies and related artifacts backed by 4store
 
 This is a component of the NCBO [ontologies_api](https://github.com/ncbo/ontologies_api).
