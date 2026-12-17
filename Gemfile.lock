@@ -1,7 +1,7 @@
 GIT
   remote: https://github.com/ontoportal/goo.git
-  revision: 8e25ea9dc014cd9530d25366b0ad1901108d1f13
-  branch: master
+  revision: 75efcc0cc4abe8cbb81d7fff7e5052a4e69f6aab
+  branch: feature/load-chunk-lines
   specs:
     goo (0.0.2)
       activesupport
